@@ -18,40 +18,30 @@
 
 ## 2. 工作原理
 
-下文以 `pattern` 表示目标类别。
+以目标类别 `pattern` 为例。常规检测流程记录每拍的检出数量，单拍检出 `pattern` 不会直接触发 NG。后台汇总同一产品的各拍结果，交给融合判定流程。
 
 ```mermaid
-%%{init: {"flowchart": {"rankSpacing": 26, "padding": 8, "wrappingWidth": 320, "subGraphTitleMargin": {"top": 2, "bottom": 20}}}}%%
-flowchart TB
-    subgraph inspect["常规检测流程（以 3 拍为例）"]
-        P["predict 识别 pattern -> 不判 NG"]
-        P --> T["tally 将检出数量写入单拍结果"]
-        T --> A["第 1 拍<br/>pattern: 2"]
-        T --> B["第 2 拍<br/>pattern: 0"]
-        T --> C["第 3 拍<br/>pattern: 1"]
+sequenceDiagram
+    accTitle: 多拍检测与融合时序
+    participant Inspect as 常规检测流程
+    participant Backend as 后台
+    participant Vote as 融合判定流程
+
+    loop 每一拍
+        Note over Inspect: predict 检测目标<br/>非 NG 写入 outputs
+        Note over Inspect: tally 记录数量
+        Inspect->>Backend: 上报单拍结果和计数
     end
 
-    A & B & C --> D["后台汇总同一产品的各拍结果 [2, 0, 1]"]
+    Note over Backend: 按产品汇总各拍结果
+    Backend->>Vote: 传入各拍结果
+    Note over Vote: tally_vote统计命中拍数<br/>按 valid_num 判定
+    Vote-->>Backend: 返回融合结果
 
-    subgraph vote["融合判定流程"]
-        direction TB
-        E["tally_vote 按命中拍数判定<br/>第 1、3 拍命中，共 2 拍"]
-        E --> F["要求至少 1 拍命中<br/>通过"]
-        E --> G["要求恰好 1 拍命中<br/>未通过"]
+    opt NG 且需要缺陷图
+        Backend->>Vote: GetDefectImage(defects, tag, true)
+        Vote-->>Backend: 返回合成缺陷占位图
     end
-    D --> vote
-
-    style inspect fill:#f7faff,stroke:#91afd1,color:#143760
-    style vote fill:#f7fafc,stroke:#8a9db2,color:#182e45
-    classDef shot fill:#eaf3ff,stroke:#3973b5,color:#143760
-    classDef stage fill:#f1f5f9,stroke:#52677e,color:#182e45
-    classDef pass fill:#e1f6ed,stroke:#258362,color:#10543c
-    classDef fail fill:#ffede8,stroke:#bf5340,color:#822f20
-    class A,B,C shot
-    class P,T,D,E stage
-    class F pass
-    class G fail
-    linkStyle default stroke:#627994,stroke-width:2px
 ```
 
 ## 3. 改造 Recipe

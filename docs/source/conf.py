@@ -24,6 +24,9 @@ extensions = [
 ]
 
 myst_fence_as_directive = ['mermaid']
+mermaid_light_theme = 'default'
+mermaid_height = 'auto'
+mermaid_config = {'sequence': {'mirrorActors': False}}
 
 intersphinx_mapping = {
     'python': ('https://docs.python.org/3/', None),
