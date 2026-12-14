@@ -25,6 +25,7 @@ extensions = [
 
 myst_fence_as_directive = ['mermaid']
 mermaid_light_theme = 'default'
+mermaid_dark_theme = mermaid_light_theme
 mermaid_height = 'auto'
 mermaid_config = {'sequence': {'mirrorActors': False}}
 
