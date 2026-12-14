@@ -4,12 +4,12 @@
 
 |日期|描述|作者|
 |---|---|---|
-|2024-03-07|初版|[@pejoypan](panjianyue@aiaocheng.com)|
-|2024-03-21|增加所有工位的拍照偏移调整|[@pejoypan](panjianyue@aiaocheng.com)|
-|2024-03-25|增加硬件设置|[@pejoypan](panjianyue@aiaocheng.com)|
+|2024-03-07|初版|[@pejoypan](mailto:panjianyue@aiaocheng.com)|
+|2024-03-21|增加所有工位的拍照偏移调整|[@pejoypan](mailto:panjianyue@aiaocheng.com)|
+|2024-03-25|增加硬件设置|[@pejoypan](mailto:panjianyue@aiaocheng.com)|
 |2024-04-07|完整版||
-|2024-05-11|增加疑难解答|[@pejoypan](panjianyue@aiaocheng.com)|
-|2024-06-14|增加 Debouncer Time|[@pejoypan](panjianyue@aiaocheng.com)|
+|2024-05-11|增加疑难解答|[@pejoypan](mailto:panjianyue@aiaocheng.com)|
+|2024-06-14|增加 Debouncer Time|[@pejoypan](mailto:panjianyue@aiaocheng.com)|
 
 ## TODO
 

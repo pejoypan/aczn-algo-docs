@@ -193,8 +193,7 @@ capsule_detector:
 
 ## 概念
 
-<a id="crop-anchor"></a>
-
+(crop-anchor)=
 ### 裁切规则
 
 | crop规则 | 无胶囊裁切？ | ng胶囊裁切？ | ok胶囊裁切？ |
@@ -210,8 +209,7 @@ capsule_detector:
 
 ## 注释
 
-<a id="yrange-anchor"></a>
-
+(yrange-anchor)=
 ### y_range标准格式
 
 - 使用相对值 

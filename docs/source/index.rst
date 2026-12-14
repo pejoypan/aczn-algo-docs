@@ -4,7 +4,7 @@ Welcome to ACZN Algo documentation!
 
 .. note::
 
-   version: 3.14.2
+   version: |version|
 
 Contents
 --------

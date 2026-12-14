@@ -4,7 +4,7 @@
 
 | 日期       | 描述                       | 作者                                  |
 | ---------- | ----------- | ------------------------- |
-| 2024-05-11 | initial               | [@pejoypan](panjianyue@aiaocheng.com) |
+| 2024-05-11 | initial               | [@pejoypan](mailto:panjianyue@aiaocheng.com) |
 
 ## Prerequisites
 

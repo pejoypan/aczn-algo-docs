@@ -1,13 +1,15 @@
 # Configuration file for the Sphinx documentation builder.
 
+from pathlib import Path
+
 # -- Project information
 
 project = 'ACZN Algo Docs'
 copyright = '2026, Pejoy Pan'
 author = 'Pejoy Pan'
 
-release = '0.1'
-version = '3.14.2'
+version = '3.17.23'
+release = version
 
 # -- General configuration
 
@@ -34,6 +36,8 @@ templates_path = ['_templates']
 # -- Options for HTML output
 
 html_theme = 'sphinx_rtd_theme'
+html_search_language = 'zh'
+html_search_options = {'dict': str(Path(__file__).with_name('search-terms.txt'))}
 
 # -- Options for EPUB output
 epub_show_urls = 'footnote'
