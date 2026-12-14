@@ -1,37 +1,41 @@
-# 多工位与多曝光结果融合判定指南
+# 多工位 / 多曝光结果融合判定（Recipe 改造指南）
 
-当单个工位或单次曝光无法判定某项缺陷时，可改造现有 Recipe，综合多个工位或多次曝光的检测结果进行判定。
+本文介绍如何在现有 Recipe 中配置多工位或多次曝光的结果融合判定。
 
 适用于 `aczn-algo` 3.17.12 及以上版本。
 
-## 1. 适用场景
+## 1. 适用范围
 
-| 检测项目 | 判定要求 | NG 条件 |
+如果单个工位或单次曝光不足以判定产品是否合格，可汇总同一产品的多拍检测结果，按目标特征的命中拍数判定 OK 或 NG。
+
+| 通过条件 | NG 条件 | 应用示例 |
 | --- | --- | --- |
-| 空胶囊印字 | 囊壳应有印字，单次曝光仅能看到局部 | 所有曝光均未检出印字 |
-| 药片单侧打孔 | 仅一面有孔 | 两面都有孔或都无孔 |
-| 空胶囊褶皱（`wrinkle`） | 仅将环绕囊壳一周的褶皱判为缺陷 | 至少 3 次曝光检出褶皱 |
+| 至少 1 拍命中 | 所有拍均未命中 | 空胶囊印字 |
+| 恰好 1 拍命中 | 0 拍或多拍命中 | 药片正反面检测，要求单侧打孔 |
+| 命中拍数低于指定阈值 | 命中拍数达到或超过阈值 | 空胶囊褶皱（`wrinkle`），阈值为 3 拍 |
 
 ## 2. 工作原理
 
 下文以 `pattern` 表示需要融合判定的目标类别。
 
-```{mermaid}
-sequenceDiagram
-    participant Inspect as 常规检测流程
-    participant Backend as 后台
-    participant Vote as 融合判定流程
-    loop 各工位或各次曝光
-        Inspect->>Inspect: predict 按 defect_policy 输出 pattern<br/>tally 统计检出数量
-        Inspect->>Backend: 上报单拍结果及 pattern 计数
-    end
-    Backend->>Vote: 汇总并传入各拍结果
-    Vote->>Vote: tally_vote 按 rules 判定
-    Vote-->>Backend: 返回融合结果
-    opt 需要缺陷图时
-        Backend->>Vote: GetDefectImage(defects, tag, true)
-        Vote-->>Backend: 返回合成缺陷占位图
-    end
+```mermaid
+flowchart TB
+    A["第 1 拍<br/>predict → tally"] --> D
+    B["第 2 拍<br/>predict → tally"] --> D
+    C["第 N 拍<br/>predict → tally"] --> D
+    D["后台汇总各拍结果"] --> E["tally_vote 按 rules 判定"]
+    E --> F["通过<br/>Good"]
+    E --> G["未通过<br/>缺陷名、hits、shots"]
+
+    classDef shot fill:#eaf3ff,stroke:#3973b5,color:#143760
+    classDef stage fill:#f1f5f9,stroke:#52677e,color:#182e45
+    classDef pass fill:#e1f6ed,stroke:#258362,color:#10543c
+    classDef fail fill:#ffede8,stroke:#bf5340,color:#822f20
+    class A,B,C shot
+    class D,E stage
+    class F pass
+    class G fail
+    linkStyle default stroke:#627994,stroke-width:2px
 ```
 
 以单通道为例，若 6 次曝光均未检出 `pattern`，且规则要求至少检出 1 次，则融合结果如下。
@@ -39,6 +43,8 @@ sequenceDiagram
 ```yaml
 - {id: 0, type: "No_Pattern,hits=0/6,shots=000000@"}
 ```
+
+需要缺陷图时，后台调用 `GetDefectImage(defects, tag, true)` 获取合成缺陷占位图。
 
 ## 3. 改造 Recipe
 
@@ -49,7 +55,11 @@ sequenceDiagram
 - **已有模型和数据集**时，在原数据集中标注所有 `pattern`，然后重新训练模型。
 - **从头训练模型**时，收集包含和不包含 `pattern` 的样本，完成标注后训练模型。
 
-如果各工位使用不同的模型，请分别标注和训练，并统一类别名。训练完成后，按常规流程部署或更新模型。
+训练完成后，按常规流程部署或更新模型。
+
+```{note}
+如果各工位使用不同的模型，请分别标注和训练，并为同一目标特征使用相同的类别名。
+```
 
 ### 3.2 修改常规检测流程
 
