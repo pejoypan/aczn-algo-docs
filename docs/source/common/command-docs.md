@@ -947,9 +947,9 @@ tally_vote:
 
 ```{note}
 - 输入必须通过 `Execute(const YAML::Node&)` 传入，形状为 `[channel][shot]`。
-- NA shot 不参与投票；整通道全 NA 时原样输出 NA；已 NG 的通道保留原判。
+- NA shot 不参与投票；整通道全 NA 时原样输出 NA。自 aczn-algo 3.17.12 起，常规 flow 的 NG 不影响投票。
 - 一拍对一个 key 最多贡献 1 票，`tally` 的数值大小被忽略。
-- 输出只保留 `id / type / def_pos`，不包含 `tally`。
+- 输出只保留 `id / type`，不包含 `tally`。
 - 无图 flow 的缺陷图需调用 `GetDefectImage(defects, tag, true)`。
 - 复用 processor 时，每次 `Execute()` 前先调用 `cleandata()`。
 ```

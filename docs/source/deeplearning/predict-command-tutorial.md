@@ -192,6 +192,7 @@ command 只是根据名字，取得对应 model 的指针
     - 不会进入 m_result_   
     - 会进入 outputs (如果存在) 
 
+(predict-defect-policy)=
 ### defect_policy
 > 用于标志每个class是否被当作defect对待的策略
 
@@ -402,6 +403,7 @@ top_k:
 
 - 默认值： 0 
 
+(predict-outputs)=
 ### outputs   
 > 用于 just_infer 或 not_defect 不为空模式下，输出 InferObject 的接口    
 
@@ -434,6 +436,7 @@ top_k:
 - 尺寸检测：透明空胶囊的box被检查出来后，检测其高度宽度   
   
 
+(predict-async)=
 ## 同步推理 predict 与 异步推理的转换   
 ```{note}
 所有 predict 支持的选项，异步推理command也同步支持 

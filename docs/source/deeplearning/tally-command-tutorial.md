@@ -6,7 +6,7 @@
 - CapsCanada wrinkle：一圈都出现才算 NG，单次曝光判定过严
 - 其他需要综合多张图、多个 slice 或多次曝光结果的情况
 
-常规 flow 的每条结果只保存最终 verdict。需要多拍投票时，先用 `tally` 把每拍的候选证据写入结果，再由后台把同一批结果拼起来，交给 `tally_vote` 做最终裁决。
+需要多拍投票时，先用 `tally` 把每拍的候选证据写入结果，再由后台把同一批结果拼起来，交给 `tally_vote` 独立判定。
 
 ```{important}
 版本要求
@@ -15,7 +15,7 @@
 - `tally_vote`：aczn-algo ≥ 3.17.2
 - 无图 flow 的合成缺陷图接口 `GetDefectImage(..., true)`：aczn-algo ≥ 3.17.3
 
-完整的 vote 链路建议统一使用 **≥ 3.17.3**。
+本文的投票逻辑和输出格式适用于 **aczn-algo ≥ 3.17.12**。
 ```
 
 ## 1. 核心概念
@@ -48,7 +48,7 @@
 | 命令 | `tally` 的含义 |
 |------|----------------|
 | `tally` | 单个通道内，class 的 **box 命中数** |
-| `tally_vote` | 单个通道内，**出现过该 key 的拍数** |
+| `tally_vote` | 单个通道内，**该 key 计数大于 0 的有效拍数** |
 
 `tally_vote` 不关心单拍命中了几次：一拍内 `tally: {text: 5}` 也只算 1 票。
 
@@ -67,9 +67,10 @@
 vote flow：tally_vote
       │
       ▼
-最终结果：id / type / def_pos（不含 tally）
+最终结果：id / type（不含 tally）
 ```
 
+(tally-command)=
 ## 2. tally 命令
 
 ### 2.1 示例
@@ -204,6 +205,7 @@ flow:
 
 `tally_vote` 是一个**无图 flow**：不读取 `load_image`，输入是后台拼好的多拍结果。
 
+(tally-vote-flow)=
 ### 3.1 vote flow 示例
 
 ```yaml
@@ -287,12 +289,12 @@ tally_vote:
 
 1. 排除 NA shot（`No Capsule`、`No_Tablet`、`pack missing`、`NA` 前缀）
 2. 如果所有 shot 都是 NA：直接沿用第一个 shot 的结果（清空 `tally`），跳过规则
-3. 如果该通道所有 shot 都没有 `tally`：跳过规则（兼容老 recipe）
-4. 合并有效 shot 的 verdict；如果已经是 NG：保留原判，清空 `tally`，跳过规则
+3. 如果该通道所有 shot 都没有 `tally`：输出 `Good`，跳过规则（兼容老 recipe）
+4. 仅根据 `tally` 投票，忽略常规 flow 的 NG
 5. 对每条规则：统计 `tally[key] > 0` 的 shot 数，得到 `hits`
    - 条件满足：通过
    - 条件不满足：按规则顺序追加 `defect`
-6. 输出 `id / type / def_pos`，**不输出 `tally`**
+6. 输出 `id / type`，**不输出 `tally`**
 
 ```{note}
 - 一拍对一个 key 最多贡献 1 票，`tally` 的数值大小被忽略
@@ -307,13 +309,13 @@ tally_vote:
 - id: 0
   type: Good
 - id: 1
-  type: No_Text@
+  type: "No_Text,hits=0/6,shots=000000@"
 # ... 共 6 通道
 ```
 
-- 条件不满足时，`defect` 追加到 `type` 末尾，自动补 `@`
-- 多条规则同时失败时，按 rules 顺序追加，例如 `A@B@`
-- `def_pos` 来自参与合并的有效 shot 的并集
+- 条件不满足时，`type` 追加 `defect,hits=命中拍数/有效拍数,shots=命中掩码@`
+- 多条规则同时失败时，按 rules 顺序追加
+- 不合并常规 flow 的 `def_pos`
 - 输出不含 `tally`
 
 ### 3.6 缺陷图
@@ -360,11 +362,11 @@ const ImageResult& results = vote.getResult();
 
 | 常规 flow 输出 | vote flow 行为 |
 |----------------|----------------|
-| 所有 shot 都没有 `tally` | 跳过规则，沿用合并后的 verdict（老 recipe） |
+| 存在有效 shot，但所有 shot 都没有 `tally` | 跳过规则，输出 `Good`（老 recipe） |
 | 至少一拍有 `tally` | 进入投票；没有 `tally` 的拍按 0 票 |
 | NA shot | 不参与投票 |
 | 整通道全 NA | 原样输出 NA，不判 NG |
-| 通道已经 NG | 保留原判，不再追加投票缺陷 |
+| 通道已经 NG | 仍按 `tally` 独立判定 |
 
 ### 4.2 常见错误
 
@@ -377,7 +379,7 @@ const ImageResult& results = vote.getResult();
 | `ragged shots at ch 0` | 各通道 shot 数不一致 |
 | 规则从未触发 | `valid_num` 是**通过条件**，检查比较符方向；同时看运行期 constant rule warning |
 | 规则总是触发 | 同上，条件可能恒假 |
-| 已 NG 但 `found_defect` 为 false | 该 NG 来自 shot 原有 verdict，不是投票追加；最终判定以 `getResult()` 为准 |
+| 单拍 NG 但投票结果为 `Good` | `tally_vote` 只判断 `tally`，不继承单拍 NG |
 | 无图 NG 但拿不到缺陷图 | `GetDefectImage` 需要显式传 `allow_synthetic = true`，且版本 ≥ 3.17.3 |
 
 ### 4.3 参考

@@ -6,5 +6,6 @@
 
    init-node
    command-docs
+   multi-station-fusion
    unified-interface
    log-viewing-guide
