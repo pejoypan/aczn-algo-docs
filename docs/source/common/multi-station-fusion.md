@@ -115,7 +115,7 @@ flowchart TB
 
 ### 3.3 新增融合判定流程
 
-在 [`tally_vote` 命令](tally-vote-flow) 中配置判定规则。以下配置对应第 2 节中“恰好 1 拍命中”的通过条件。
+在 [`tally_vote` 命令](tally-vote-flow) 中配置判定规则。
 
 ```yaml
 init:
