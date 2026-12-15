@@ -6,6 +6,6 @@
 
    init-node
    command-docs
-   multi-station-fusion
+   multi-shot-fusion
    unified-interface
    log-viewing-guide

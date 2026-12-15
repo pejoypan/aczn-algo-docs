@@ -1,4 +1,7 @@
-# 多工位 / 多曝光结果融合判定（Recipe 改造指南）
+# Multi-Shot Fusion Guideline
+
+```{rubric} 多工位 / 多曝光结果融合判定（Recipe 改造指南）
+```
 
 适用于 `aczn-algo` 3.17.12 及以上版本。
 
@@ -210,7 +213,7 @@ AC_0_c0_s0_e2_OK_1:
 
 **自动分组**
 
-使用 {download}`make_vote_inputs.py <multi-station-fusion/make_vote_inputs.py>` （依赖 pyyaml）。
+使用 {download}`make_vote_inputs.py <multi-shot-fusion/make_vote_inputs.py>` （依赖 pyyaml）。
 
 脚本按 `AC_###_c#_s###` 分组，按拍号 `N` 排序，再按通道 `id` 整理。
 
