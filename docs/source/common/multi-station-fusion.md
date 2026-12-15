@@ -61,17 +61,21 @@ sequenceDiagram
 
 ### 3.2 修改常规检测流程
 
-对所有参与融合判定的工位和曝光执行以下修改。
+打开每个参与融合的拍对应的常规检测流程文件（文件名见 §3.4），在 `flow.commands` 中找到识别 `pattern` 的 `predict` 命令。
 
-1. 在 `predict` 的 [`defect_policy`](predict-defect-policy) 中将 `pattern` 设为 `false`，避免单拍检出该特征时直接判为 NG。
-2. 在 [`outputs`](predict-outputs) 中指定输出对象 `pred_0`。使用[异步推理](predict-async)时，在 `async_infer_submit` 中配置 `defect_policy`，在 `async_infer_fetch` 中配置 `outputs`。
-3. 在推理结果输出后添加 [`tally` 命令](tally-command)，统计 `pattern` 的检出数量。
+1. 在 `predict` 的 [`defect_policy`](predict-defect-policy) 中将 `pattern` 设为 `false`，使单拍检出 `pattern` 时不会直接判为 NG。保留其他类别的原有策略。
+2. 在 `predict` 的 [`outputs`](predict-outputs) 指定输出对象，如 `outputs: [pred_0]`，使该 slice 通过过滤的非缺陷预测存入流程内的对象 `pred_0`。若已有 `outputs`，直接复用对应的对象名。
+3. 在 `predict` 之后添加 [`tally` 命令](tally-command)。
+   1. 用 `input: [pred_0]` 读取上一步的对象
+   2. 用 `idxs: [0]` 将计数写入通道 0
+   3. 用 `keys: [pattern]` 指定要统计的类别。
 
-```{important}
-如果 Recipe 已配置 `defect_policy` 或 `outputs`，请保留原有配置，仅补充本次改造所需的内容。
+
+```{note}
+使用[异步推理](predict-async) `async_infer_submit` / `async_infer_fetch` 时同理，`tally` 需放在 `async_infer_fetch` 之后。
 ```
 
-以下示例使用单通道、单个 slice：
+以下是单通道、单个 slice 的 `flow.commands` 示例片段。多个 slice 时，按 slice 顺序为每个输出对象命名
 
 ```yaml
 - predict:
@@ -151,3 +155,85 @@ flow:
 tally_vote:
   num_channels: 1
 ```
+
+## 4. 用 inspect_app 和 vote_app 做本地离线测试
+
+本地测试时：
+
+- 用 `inspect_app` 逐拍检测，在本地将结果按通道分组
+- 用 `vote_app` 执行融合判定。
+- 只想验证判定规则时，可直接使用 §4.2 的示例输入，跳过图片检测。
+
+下面以三工位 TCIM 的 **0 号相机、单通道**为例，并假设文件都已准备好
+
+### 4.1 逐拍检测同一产品
+
+选取**同一片药片**依次经过工位 0、1、2 时的图片。每拍使用对应工位的流程、参数和检测器文件，分别用 `-r` 指定结果文件，避免覆盖前一拍。请按实际 Recipe 替换文件名。
+
+```powershell
+inspect_app.exe -c conf_inspect_0.yaml -p params00.yaml -d "detectors#0.yaml" -i AC_0_c0_s0_e0_OK_1.bmp -r shot0.yaml
+inspect_app.exe -c conf_inspect_1.yaml -p params01.yaml -d "detectors#1.yaml" -i AC_0_c0_s0_e1_OK_1.bmp -r shot1.yaml
+inspect_app.exe -c conf_inspect_2.yaml -p params02.yaml -d "detectors#2.yaml" -i AC_0_c0_s0_e2_OK_1.bmp -r shot2.yaml
+```
+
+`inspect_app` 以图片名 stem 为键，列出该图各通道的结果。假设只有工位 1 检出 `pattern`，三个文件的内容分别如下。
+
+```yaml
+# shot0.yaml
+AC_0_c0_s0_e0_OK_1:
+  - {id: 0, type: Good, tally: {pattern: 0}}
+
+# shot1.yaml
+AC_0_c0_s0_e1_OK_1:
+  - {id: 0, type: Good, tally: {pattern: 1}}
+
+# shot2.yaml
+AC_0_c0_s0_e2_OK_1:
+  - {id: 0, type: Good, tally: {pattern: 0}}
+```
+
+先检查每个非 NA 通道是否都有 `tally.pattern`。
+
+如果已知命中的图片也始终为 `0`，请核对 §3.2 的输出对象名、类别名和检测器过滤条件。
+
+### 4.2 按通道整理 vote-input.yaml
+
+`vote_app` 的 `--vote` 参数要求一个二维列表 `[通道][拍次]`。去掉各文件的图片名，将同一通道的结果按工位 0、1、2 的顺序排在一起，保存为 `vote-input.yaml`。
+
+```yaml
+- - {id: 0, type: Good, tally: {pattern: 0}}
+  - {id: 0, type: Good, tally: {pattern: 1}}
+  - {id: 0, type: Good, tally: {pattern: 0}}
+```
+
+- 若一次调用包含多个通道，按 `id` 从 0 开始，每个通道单独列一组。外层长度须与融合参数中的 `tally_vote.num_channels` 一致。
+
+**自动分组**
+
+使用 {download}`make_vote_inputs.py <multi-station-fusion/make_vote_inputs.py>` （依赖 pyyaml）。
+
+脚本按 `AC_###_c#_s###` 分组，按拍号 `N` 排序，再按通道 `id` 整理。
+
+用 `-n` 指定每组的拍数。
+
+```powershell
+python make_vote_inputs.py -n 3 shot0.yaml shot1.yaml shot2.yaml
+```
+
+只有一组时生成 `vote-input.yaml`多组时每组生成一个 `vote-input-<组名>.yaml`。
+
+
+### 4.3 执行融合并核对结果
+
+```powershell
+vote_app.exe -c conf_inspect_3.yaml -p params03.yaml -d "detectors#3.yaml" --vote vote-input.yaml -r vote-result.yaml
+```
+
+
+`vote_app` 的退出码:
+- `0` 表示判定完成，OK 和 NG 都会返回 `0`
+- `1` 表示参数、文件读写或初始化出错
+- `2`表示判定流程拒绝输入，请检查列表层级、通道数、`id` 和拍数。执行失败时不要沿用上一次的结果文件。
+
+融合结果只反映投票规则，不继承单拍的其他缺陷。若有有效拍但该通道所有拍都缺少 `tally`，流程会跳过投票并返回 `Good`。因此还要核对 §4.1 的单拍结果。
+
